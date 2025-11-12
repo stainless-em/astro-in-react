@@ -1,0 +1,34 @@
+diff --git a/dist/runtime/server/render/component.js b/dist/runtime/server/render/component.js
+index 5ce768750527bc1d117a328e17b493f13dcabb3f..c4993d34e9bd393d45fd135cd0f97334cd0a4b1b 100644
+--- a/dist/runtime/server/render/component.js
++++ b/dist/runtime/server/render/component.js
+@@ -245,7 +245,7 @@ If you're still stuck, please open an issue on GitHub or join us at https://astr
+   }
+   if (!hydration) {
+     return {
+-      render(destination) {
++      async render(destination) {
+         if (slotInstructions) {
+           for (const instruction of slotInstructions) {
+             destination.write(instruction);
+@@ -254,9 +254,18 @@ If you're still stuck, please open an issue on GitHub or join us at https://astr
+         if (isPage || renderer?.name === "astro:jsx") {
+           destination.write(html);
+         } else if (html && html.length > 0) {
+-          destination.write(
++          const rendered = 
+             markHTMLString(removeStaticAstroSlot(html, renderer?.ssr?.supportsAstroStaticSlot))
+-          );
++          const childRegex = /<astro-render-component>[^<]+<\/astro-render-component>/g
++          const parts = rendered.match(childRegex)?.map(e=>e.split(">")[1].split("<")[0])
++          const componentChildren = ((globalThis[Symbol.for("astro:component-children")] ??= new WeakMap()).get(result.request) ?? [])
++          for (const staticPart of rendered.split(childRegex)) {
++            destination.write(staticPart);
++            const child = componentChildren[parts?.shift()];
++            if (child) {
++              await renderComponent(result, "Component", child.component, child.props).render(destination)
++            }
++          }
+         }
+       }
+     };
